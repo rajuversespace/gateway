@@ -238,7 +238,7 @@ fn n_a_standard_operation_with_a_version_rule_of_two_actions_is_refused() {
         check_operation::<StandardWithTwoVersionActions>(),
         Err(RegistryError::InvalidAuthRule {
             name: "WriteGetObjectResponse",
-            why: "a standard operation is authorised by its one generated action, about no subject",
+            why: "a standard operation is authorised by one action or all of several, about no subject, and versioned by one action",
         })
     );
     // The all-of fixture is well-formed on its own: only the standard rule refuses it.

@@ -229,12 +229,18 @@ mod fixtures {
         }
     }
 
-    /// The rowless standard name again, with a rule a standard operation may not carry.
-    pub(super) struct StandardWithARule;
+    /// The rowless standard name again, with a rule a standard operation may not carry: 0 is any-of,
+    /// 1 is all-of about a subject.
+    pub(super) struct StandardWithARule<const N: usize>;
+
+    static STANDARD_SPECS: [OperationSpec; 2] = [
+        spec_named("WriteGetObjectResponse", 0),
+        standard_with(AuthRequirement::all_of(TWO, ResourceShape::Service).about_subject(USER)),
+    ];
 
     static STANDARD_FLOOR: OperationFloor = OperationFloor::builtin("WriteGetObjectResponse", SigService::S3);
 
-    impl Operation for StandardWithARule {
+    impl<const N: usize> Operation for StandardWithARule<N> {
         const NAME: &'static str = "WriteGetObjectResponse";
         const ORIGIN: OperationOrigin = OperationOrigin::Standard(StandardOperation::TOKEN);
         type Input = ();
@@ -248,13 +254,18 @@ mod fixtures {
         fn seal_derived_input(_input: &mut Self::Input) {}
 
         fn spec() -> &'static OperationSpec {
-            static STANDARD_SPEC: OperationSpec = spec_named("WriteGetObjectResponse", 0);
-            &STANDARD_SPEC
+            &STANDARD_SPECS[N]
         }
 
         fn floor() -> &'static OperationFloor {
             &STANDARD_FLOOR
         }
+    }
+
+    const fn standard_with(auth: AuthRequirement) -> OperationSpec {
+        let mut spec = spec_named("WriteGetObjectResponse", 0);
+        spec.auth = Some(auth);
+        spec
     }
 
     const fn spec_named(name: &'static str, index: usize) -> OperationSpec {
@@ -320,17 +331,17 @@ fn n_an_own_account_rule_outside_its_bounds_is_refused() {
     assert!(why::<13>().contains("own vendor namespace"));
 }
 
-/// Negative — a standard operation is authorised by its one generated action: a rule is refused
-/// before its missing route row is.
+/// Negative — a standard operation is authorised by one action or all of several, about no
+/// subject: an any-of rule, or an all-of rule about a subject, is refused before its missing
+/// route row is.
 #[test]
 fn n_a_standard_operation_with_a_rule_is_refused() {
-    assert_eq!(
-        check_operation::<StandardWithARule>(),
-        Err(RegistryError::InvalidAuthRule {
-            name: "WriteGetObjectResponse",
-            why: "a standard operation is authorised by its one generated action, about no subject",
-        })
-    );
+    let refused = Err(RegistryError::InvalidAuthRule {
+        name: "WriteGetObjectResponse",
+        why: "a standard operation is authorised by one action or all of several, about no subject, and versioned by one action",
+    });
+    assert_eq!(check_operation::<StandardWithARule<0>>(), refused);
+    assert_eq!(check_operation::<StandardWithARule<1>>(), refused);
 }
 
 /// Positive — a set rule whose every-account action is broader than its own, and an any-of set

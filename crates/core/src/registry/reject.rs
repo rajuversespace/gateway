@@ -259,9 +259,9 @@ pub(crate) fn check_operation<O: Operation>() -> Result<(), RegistryError> {
         if spec.receives_caller_secret() {
             return Err(RegistryError::StandardOperationReceivesCallerSecret { name });
         }
-        // GetPart is the one standard operation AWS authorises under several actions at once, so an
-        // all-of rule is allowed for the operation's own requirement; never any-of, a subject, or
-        // a version requirement of more than one action.
+        // AWS authorises some standard operations (GetPart) under several actions at once, so the
+        // operation's own requirement may be all-of; never any-of or about a subject, and its
+        // version requirement stays one action.
         let one_action = |auth: &AuthRequirement| auth.rule() == ActionRule::One && auth.subject().is_none();
         let own_rule =
             |auth: &AuthRequirement| matches!(auth.rule(), ActionRule::One | ActionRule::AllOf(_)) && auth.subject().is_none();
@@ -271,7 +271,7 @@ pub(crate) fn check_operation<O: Operation>() -> Result<(), RegistryError> {
         {
             return Err(RegistryError::InvalidAuthRule {
                 name,
-                why: "a standard operation is authorised by its one generated action, about no subject",
+                why: "a standard operation is authorised by one action or all of several, about no subject, and versioned by one action",
             });
         }
         if !is_standard_operation_name(name) {
